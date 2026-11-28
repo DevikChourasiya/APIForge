@@ -1,0 +1,988 @@
+{
+  "info": {
+    "_postman_id": "a7f24d1e-9c8b-4f31-b502-apiforge0001",
+    "name": "APIForge – Student Records API",
+    "description": "Complete Postman collection for testing **APIForge – Student Records API** (Node.js, Express.js, MongoDB + Mongoose).\n\nIncludes:\n- Health & OpenAPI documentation checks\n- Full CRUD operations (POST, GET all, GET by ID, PUT, PATCH, DELETE)\n- Search & filtering by name, rollNumber, course, branch, year, and unified search\n- Validation errors, duplicate rollNumber/email conflicts (409), invalid IDs (400), missing records (404), and undefined routes (404)\n- Automated Postman test assertions and sample saved responses\n\nRun the entire collection with Postman Collection Runner in order to test end-to-end.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001",
+      "type": "string"
+    },
+    {
+      "key": "studentId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "secondStudentId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "nonExistentId",
+      "value": "67456b2e9a3d1c0012a4b999",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01. Health & Documentation",
+      "item": [
+        {
+          "name": "Health Check (API + MongoDB)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('MongoDB is connected', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.data.database).to.eql('connected');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "health"]
+            },
+            "description": "Verifies that the Express server and MongoDB database connection are healthy."
+          },
+          "response": [
+            {
+              "name": "200 OK – Service Healthy",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"message\": \"APIForge Student Records API is healthy\",\n  \"data\": {\n    \"status\": \"ok\",\n    \"database\": \"connected\",\n    \"uptimeSeconds\": 18.42,\n    \"timestamp\": \"2026-11-26T07:35:00.000Z\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get OpenAPI JSON Specification",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Valid OpenAPI 3.0 spec returned', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.openapi).to.include('3.0');",
+                  "  pm.expect(json.info.title).to.include('APIForge');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api-docs.json",
+              "host": ["{{baseUrl}}"],
+              "path": ["api-docs.json"]
+            },
+            "description": "Retrieves the OpenAPI 3.0.3 JSON specification powering Swagger UI at `/api-docs`."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "02. Students – CRUD Operations",
+      "item": [
+        {
+          "name": "Create Student #1 (POST)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201 Created', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test('Student created with normalized fields', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.data).to.have.property('_id');",
+                  "  pm.expect(json.data.rollNumber).to.eql('CS2024001');",
+                  "  pm.expect(json.data.email).to.eql('aarav.sharma@university.edu');",
+                  "  pm.collectionVariables.set('studentId', json.data._id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Aarav Sharma\",\n  \"rollNumber\": \"cs2024001\",\n  \"email\": \"Aarav.Sharma@University.edu\",\n  \"course\": \"B.Tech\",\n  \"branch\": \"Computer Science\",\n  \"year\": 2\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/students",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "students"]
+            },
+            "description": "Creates a new student record and stores the returned `_id` into `{{studentId}}`. Demonstrates automatic uppercase normalization for `rollNumber` and lowercase normalization for `email`."
+          },
+          "response": [
+            {
+              "name": "201 Created – Student Created",
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Student record created successfully\",\n  \"data\": {\n    \"_id\": \"67456b2e9a3d1c0012a4b891\",\n    \"name\": \"Aarav Sharma\",\n    \"rollNumber\": \"CS2024001\",\n    \"email\": \"aarav.sharma@university.edu\",\n    \"course\": \"B.Tech\",\n    \"branch\": \"Computer Science\",\n    \"year\": 2,\n    \"createdAt\": \"2026-11-26T07:35:10.123Z\",\n    \"updatedAt\": \"2026-11-26T07:35:10.123Z\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Create Student #2 (POST)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201 Created', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test('Second student stored in variable', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.collectionVariables.set('secondStudentId', json.data._id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Priya Nair\",\n  \"rollNumber\": \"MCA2025002\",\n  \"email\": \"priya.nair@university.edu\",\n  \"course\": \"MCA\",\n  \"branch\": \"Data Science\",\n  \"year\": 1\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/students",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "students"]
+            },
+            "description": "Creates a second student record to test listing, search/filtering, and duplicate conflict checks."
+          },
+          "response": [
+            {
+              "name": "201 Created – Second Student",
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Student record created successfully\",\n  \"data\": {\n    \"_id\": \"67456b2e9a3d1c0012a4b892\",\n    \"name\": \"Priya Nair\",\n    \"rollNumber\": \"MCA2025002\",\n    \"email\": \"priya.nair@university.edu\",\n    \"course\": \"MCA\",\n    \"branch\": \"Data Science\",\n    \"year\": 1,\n    \"createdAt\": \"2026-11-26T07:35:11.000Z\",\n    \"updatedAt\": \"2026-11-26T07:35:11.000Z\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get All Students (GET)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns paginated list of students', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.data).to.be.an('array');",
+                  "  pm.expect(json.data.length).to.be.at.least(2);",
+                  "  pm.expect(json.pagination).to.have.property('total');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/students?page=1&limit=10&sort=-createdAt",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "students"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "10" },
+                { "key": "sort", "value": "-createdAt" }
+              ]
+            },
+            "description": "Retrieves all student records with pagination and sorting."
+          },
+          "response": [
+            {
+              "name": "200 OK – Student List",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Students retrieved successfully\",\n  \"count\": 2,\n  \"pagination\": {\n    \"total\": 2,\n    \"page\": 1,\n    \"limit\": 10,\n    \"totalPages\": 1,\n    \"hasNextPage\": false,\n    \"hasPrevPage\": false\n  },\n  \"filters\": {},\n  \"data\": [\n    {\n      \"_id\": \"67456b2e9a3d1c0012a4b892\",\n      \"name\": \"Priya Nair\",\n      \"rollNumber\": \"MCA2025002\",\n      \"email\": \"priya.nair@university.edu\",\n      \"course\": \"MCA\",\n      \"branch\": \"Data Science\",\n      \"year\": 1\n    },\n    {\n      \"_id\": \"67456b2e9a3d1c0012a4b891\",\n      \"name\": \"Aarav Sharma\",\n      \"rollNumber\": \"CS2024001\",\n      \"email\": \"aarav.sharma@university.edu\",\n      \"course\": \"B.Tech\",\n      \"branch\": \"Computer Science\",\n      \"year\": 2\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get Student by ID (GET)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns matching student', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.data._id).to.eql(pm.collectionVariables.get('studentId'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/students/{{studentId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "students", "{{studentId}}"]
+            },
+            "description": "Retrieves an individual student record by MongoDB ObjectId."
+          },
+          "response": [
+            {
+              "name": "200 OK – Individual Student",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Student record retrieved successfully\",\n  \"data\": {\n    \"_id\": \"67456b2e9a3d1c0012a4b891\",\n    \"name\": \"Aarav Sharma\",\n    \"rollNumber\": \"CS2024001\",\n    \"email\": \"aarav.sharma@university.edu\",\n    \"course\": \"B.Tech\",\n    \"branch\": \"Computer Science\",\n    \"year\": 2,\n    \"createdAt\": \"2026-11-26T07:35:10.123Z\",\n    \"updatedAt\": \"2026-11-26T07:35:10.123Z\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Replace Student – Full Update (PUT)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Student fields fully replaced', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.data.branch).to.eql('Artificial Intelligence');",
+                  "  pm.expect(json.data.year).to.eql(3);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Aarav Sharma\",\n  \"rollNumber\": \"CS2024001\",\n  \"email\": \"aarav.sharma@university.edu\",\n  \"course\": \"B.Tech\",\n  \"branch\": \"Artificial Intelligence\",\n  \"year\": 3\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/students/{{studentId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "students", "{{studentId}}"]
+            },
+            "description": "Performs a full replacement of an existing student record. All 6 student fields are required."
+          },
+          "response": [
+            {
+              "name": "200 OK – Student Replaced",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Student record replaced successfully\",\n  \"data\": {\n    \"_id\": \"67456b2e9a3d1c0012a4b891\",\n    \"name\": \"Aarav Sharma\",\n    \"rollNumber\": \"CS2024001\",\n    \"email\": \"aarav.sharma@university.edu\",\n    \"course\": \"B.Tech\",\n    \"branch\": \"Artificial Intelligence\",\n    \"year\": 3,\n    \"createdAt\": \"2026-11-26T07:35:10.123Z\",\n    \"updatedAt\": \"2026-11-26T07:36:05.100Z\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Update Student – Partial Update (PATCH)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Only specified fields updated', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.data.year).to.eql(4);",
+                  "  pm.expect(json.data.name).to.eql('Aarav Sharma');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"year\": 4\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/students/{{studentId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "students", "{{studentId}}"]
+            },
+            "description": "Partially updates one or more fields of an existing student record."
+          },
+          "response": [
+            {
+              "name": "200 OK – Student Partially Updated",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Student record updated successfully\",\n  \"data\": {\n    \"_id\": \"67456b2e9a3d1c0012a4b891\",\n    \"name\": \"Aarav Sharma\",\n    \"rollNumber\": \"CS2024001\",\n    \"email\": \"aarav.sharma@university.edu\",\n    \"course\": \"B.Tech\",\n    \"branch\": \"Artificial Intelligence\",\n    \"year\": 4,\n    \"createdAt\": \"2026-11-26T07:35:10.123Z\",\n    \"updatedAt\": \"2026-11-26T07:36:30.200Z\"\n  }\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03. Search & Filtering",
+      "item": [
+        {
+          "name": "Search Students (Unified search query)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Matches Aarav via unified search', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.count).to.be.at.least(1);",
+                  "  pm.expect(json.data[0].name).to.include('Aarav');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/students?search=Aarav",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "students"],
+              "query": [{ "key": "search", "value": "Aarav" }]
+            },
+            "description": "Performs a case-insensitive partial search across `name`, `rollNumber`, and `course`."
+          },
+          "response": []
+        },
+        {
+          "name": "Filter by Name",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns matching student by name', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.data.every(s => s.name.toLowerCase().includes('priya'))).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/students?name=Priya",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "students"],
+              "query": [{ "key": "name", "value": "Priya" }]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Filter by Roll Number",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns matching roll number', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.count).to.eql(1);",
+                  "  pm.expect(json.data[0].rollNumber).to.eql('CS2024001');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/students?rollNumber=CS2024001",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "students"],
+              "query": [{ "key": "rollNumber", "value": "CS2024001" }]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Filter by Course & Year",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('All results match course and year', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.data.every(s => s.course === 'B.Tech' && s.year === 4)).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/students?course=B.Tech&year=4",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "students"],
+              "query": [
+                { "key": "course", "value": "B.Tech" },
+                { "key": "year", "value": "4" }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "04. Validation & Duplicate Prevention",
+      "item": [
+        {
+          "name": "Invalid Input – Missing Required Fields (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400 Bad Request', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('Structured VALIDATION_ERROR returned', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.error.code).to.eql('VALIDATION_ERROR');",
+                  "  pm.expect(json.error.details).to.be.an('array').that.is.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Incomplete Student\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/students",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "students"]
+            }
+          },
+          "response": [
+            {
+              "name": "400 Bad Request – Missing Fields",
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"VALIDATION_ERROR\",\n    \"message\": \"Request validation failed\",\n    \"details\": [\n      { \"field\": \"rollNumber\", \"message\": \"Roll number is required\" },\n      { \"field\": \"email\", \"message\": \"Email address is required\" },\n      { \"field\": \"course\", \"message\": \"Course is required\" },\n      { \"field\": \"branch\", \"message\": \"Branch is required\" },\n      { \"field\": \"year\", \"message\": \"Academic year is required\" }\n    ]\n  },\n  \"timestamp\": \"2026-11-26T07:37:00.000Z\",\n  \"path\": \"/api/v1/students\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Invalid Input – Bad Email & Year Out of Range (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400 Bad Request', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('Flags invalid email and year', function () {",
+                  "  const json = pm.response.json();",
+                  "  const fields = json.error.details.map(d => d.field);",
+                  "  pm.expect(fields).to.include('email');",
+                  "  pm.expect(fields).to.include('year');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Bad Data\",\n  \"rollNumber\": \"BD2025001\",\n  \"email\": \"not-an-email\",\n  \"course\": \"B.Tech\",\n  \"branch\": \"Mechanical\",\n  \"year\": 9\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/students",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "students"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Duplicate Roll Number (409 Conflict)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 409 Conflict', function () {",
+                  "  pm.response.to.have.status(409);",
+                  "});",
+                  "pm.test('Returns DUPLICATE_RECORD for rollNumber', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.error.code).to.eql('DUPLICATE_RECORD');",
+                  "  pm.expect(json.error.details[0].field).to.eql('rollNumber');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Another Student\",\n  \"rollNumber\": \"CS2024001\",\n  \"email\": \"unique.student@university.edu\",\n  \"course\": \"B.Tech\",\n  \"branch\": \"Civil\",\n  \"year\": 1\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/students",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "students"]
+            }
+          },
+          "response": [
+            {
+              "name": "409 Conflict – Duplicate Roll Number",
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"DUPLICATE_RECORD\",\n    \"message\": \"A student with this rollNumber already exists\",\n    \"details\": [\n      {\n        \"field\": \"rollNumber\",\n        \"value\": \"CS2024001\",\n        \"message\": \"rollNumber 'CS2024001' is already registered\"\n      }\n    ]\n  },\n  \"timestamp\": \"2026-11-26T07:37:15.000Z\",\n  \"path\": \"/api/v1/students\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Duplicate Email Address (409 Conflict)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 409 Conflict', function () {",
+                  "  pm.response.to.have.status(409);",
+                  "});",
+                  "pm.test('Returns DUPLICATE_RECORD for email', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.error.code).to.eql('DUPLICATE_RECORD');",
+                  "  pm.expect(json.error.details[0].field).to.eql('email');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Another Student\",\n  \"rollNumber\": \"UNIQUE202599\",\n  \"email\": \"aarav.sharma@university.edu\",\n  \"course\": \"B.Tech\",\n  \"branch\": \"Civil\",\n  \"year\": 1\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/students",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "students"]
+            }
+          },
+          "response": [
+            {
+              "name": "409 Conflict – Duplicate Email",
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"DUPLICATE_RECORD\",\n    \"message\": \"A student with this email already exists\",\n    \"details\": [\n      {\n        \"field\": \"email\",\n        \"value\": \"aarav.sharma@university.edu\",\n        \"message\": \"email 'aarav.sharma@university.edu' is already registered\"\n      }\n    ]\n  },\n  \"timestamp\": \"2026-11-26T07:37:20.000Z\",\n  \"path\": \"/api/v1/students\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Empty PATCH Payload (400 Bad Request)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400 Bad Request', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('Returns EMPTY_UPDATE_PAYLOAD error', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.error.code).to.eql('EMPTY_UPDATE_PAYLOAD');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/students/{{studentId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "students", "{{studentId}}"]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "05. Missing Records & Error Handling",
+      "item": [
+        {
+          "name": "Invalid Student ID Format (400 Bad Request)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400 Bad Request', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('Returns VALIDATION_ERROR on invalid ObjectId', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.error.code).to.eql('VALIDATION_ERROR');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/students/not-a-valid-id",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "students", "not-a-valid-id"]
+            }
+          },
+          "response": [
+            {
+              "name": "400 Bad Request – Invalid ObjectId",
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"VALIDATION_ERROR\",\n    \"message\": \"Request validation failed\",\n    \"details\": [\n      {\n        \"field\": \"id\",\n        \"message\": \"Invalid student ID format. Must be a valid 24-character MongoDB ObjectId\",\n        \"value\": \"not-a-valid-id\"\n      }\n    ]\n  },\n  \"timestamp\": \"2026-11-26T07:38:00.000Z\",\n  \"path\": \"/api/v1/students/not-a-valid-id\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get Non-Existent Student (404 Not Found)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404 Not Found', function () {",
+                  "  pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test('Returns STUDENT_NOT_FOUND', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.error.code).to.eql('STUDENT_NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/students/{{nonExistentId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "students", "{{nonExistentId}}"]
+            }
+          },
+          "response": [
+            {
+              "name": "404 Not Found – Missing Record",
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"STUDENT_NOT_FOUND\",\n    \"message\": \"Student with ID '67456b2e9a3d1c0012a4b999' not found\"\n  },\n  \"timestamp\": \"2026-11-26T07:38:10.000Z\",\n  \"path\": \"/api/v1/students/67456b2e9a3d1c0012a4b999\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Update Non-Existent Student (404 Not Found)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404 Not Found', function () {",
+                  "  pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test('Returns STUDENT_NOT_FOUND', function () {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('STUDENT_NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"year\": 3\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/students/{{nonExistentId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "students", "{{nonExistentId}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Non-Existent Student (404 Not Found)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404 Not Found', function () {",
+                  "  pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test('Returns STUDENT_NOT_FOUND', function () {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('STUDENT_NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/students/{{nonExistentId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "students", "{{nonExistentId}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Undefined Route (404 Route Not Found)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404 Not Found', function () {",
+                  "  pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test('Returns ROUTE_NOT_FOUND', function () {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('ROUTE_NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/does-not-exist",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "does-not-exist"]
+            }
+          },
+          "response": [
+            {
+              "name": "404 Not Found – Undefined Route",
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"ROUTE_NOT_FOUND\",\n    \"message\": \"Route GET /api/v1/does-not-exist not found\"\n  },\n  \"timestamp\": \"2026-11-26T07:38:30.000Z\",\n  \"path\": \"/api/v1/does-not-exist\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06. Cleanup – Delete Students",
+      "item": [
+        {
+          "name": "Delete Student #1 (DELETE)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Deleted student returned in response', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.data._id).to.eql(pm.collectionVariables.get('studentId'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/students/{{studentId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "students", "{{studentId}}"]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK – Student Deleted",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Student record deleted successfully\",\n  \"data\": {\n    \"_id\": \"67456b2e9a3d1c0012a4b891\",\n    \"name\": \"Aarav Sharma\",\n    \"rollNumber\": \"CS2024001\",\n    \"email\": \"aarav.sharma@university.edu\",\n    \"course\": \"B.Tech\",\n    \"branch\": \"Artificial Intelligence\",\n    \"year\": 4\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Delete Student #2 (DELETE)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/students/{{secondStudentId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "students", "{{secondStudentId}}"]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

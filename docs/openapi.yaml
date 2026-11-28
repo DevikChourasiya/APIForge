@@ -1,0 +1,683 @@
+openapi: 3.0.3
+info:
+  title: APIForge – Student Records API
+  version: 1.0.0
+  description: |
+    A production-ready RESTful API for managing student records built with **Node.js**, **Express.js**, and **MongoDB (Mongoose)**.
+
+    ### Key Capabilities
+    - Full **CRUD** operations (`POST`, `GET`, `PUT`, `PATCH`, `DELETE`) on student records
+    - **Search & Filtering** by `name`, `rollNumber`, `course`, `branch`, `year`, or unified `search` query
+    - **Pagination & Sorting** support (`page`, `limit`, `sort`)
+    - **Strict Validation** preventing invalid payloads and duplicate `rollNumber` / `email` values
+    - **Structured JSON Error Responses** with standard HTTP status codes
+  contact:
+    name: APIForge Maintainers
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: http://localhost:5001
+    description: Local Development Server
+
+tags:
+  - name: Health
+    description: Service health and MongoDB database connectivity checks
+  - name: Students
+    description: Student record management endpoints (CRUD, search, and filtering)
+
+paths:
+  /api/v1/health:
+    get:
+      tags:
+        - Health
+      summary: Check API and MongoDB health status
+      description: Returns server uptime, environment info, and live MongoDB connection status.
+      operationId: getHealthStatus
+      responses:
+        '200':
+          description: Service and database are healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              example:
+                success: true
+                message: APIForge Student Records API is healthy
+                data:
+                  status: ok
+                  database: connected
+                  uptimeSeconds: 42.15
+                  timestamp: '2026-11-26T07:35:00.000Z'
+        '503':
+          description: Service is running but MongoDB is disconnected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/students:
+    post:
+      tags:
+        - Students
+      summary: Create a new student record
+      description: |
+        Creates a new student record after validating all required fields and ensuring that both `rollNumber` (case-insensitive, stored uppercase) and `email` (case-insensitive, stored lowercase) are unique.
+      operationId: createStudent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentInput'
+            example:
+              name: Aarav Sharma
+              rollNumber: CS2024001
+              email: aarav.sharma@university.edu
+              course: B.Tech
+              branch: Computer Science
+              year: 2
+      responses:
+        '201':
+          description: Student record created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SingleStudentResponse'
+              example:
+                success: true
+                message: Student record created successfully
+                data:
+                  _id: 67456b2e9a3d1c0012a4b891
+                  name: Aarav Sharma
+                  rollNumber: CS2024001
+                  email: aarav.sharma@university.edu
+                  course: B.Tech
+                  branch: Computer Science
+                  year: 2
+                  createdAt: '2026-11-26T07:35:10.123Z'
+                  updatedAt: '2026-11-26T07:35:10.123Z'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '409':
+          $ref: '#/components/responses/DuplicateError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    get:
+      tags:
+        - Students
+      summary: Retrieve all students with search, filtering, pagination, and sorting
+      description: |
+        Retrieves a paginated list of student records. Supports unified search across `name`, `rollNumber`, and `course` via `search`, as well as field-specific filters (`name`, `rollNumber`, `course`, `branch`, `year`).
+      operationId: listStudents
+      parameters:
+        - name: search
+          in: query
+          description: Case-insensitive partial search across student name, roll number, and course.
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+          example: Aarav
+        - name: name
+          in: query
+          description: Filter students by name (case-insensitive partial match).
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+          example: Sharma
+        - name: rollNumber
+          in: query
+          description: Filter students by roll number (case-insensitive partial match).
+          required: false
+          schema:
+            type: string
+            maxLength: 30
+          example: CS2024
+        - name: course
+          in: query
+          description: Filter students by course (case-insensitive partial match).
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+          example: B.Tech
+        - name: branch
+          in: query
+          description: Filter students by branch (case-insensitive partial match).
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+          example: Computer Science
+        - name: year
+          in: query
+          description: Filter students by exact academic year (1 to 6).
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 6
+          example: 2
+        - name: page
+          in: query
+          description: Page number (1-indexed).
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          description: Number of student records per page (1 to 100).
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: sort
+          in: query
+          description: Sort order field (prefix with `-` for descending).
+          required: false
+          schema:
+            type: string
+            enum:
+              - name
+              - -name
+              - rollNumber
+              - -rollNumber
+              - course
+              - -course
+              - branch
+              - -branch
+              - year
+              - -year
+              - createdAt
+              - -createdAt
+              - updatedAt
+              - -updatedAt
+            default: -createdAt
+      responses:
+        '200':
+          description: Students retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentListResponse'
+              example:
+                success: true
+                message: Students retrieved successfully
+                count: 1
+                pagination:
+                  total: 1
+                  page: 1
+                  limit: 20
+                  totalPages: 1
+                  hasNextPage: false
+                  hasPrevPage: false
+                filters:
+                  course: B.Tech
+                data:
+                  - _id: 67456b2e9a3d1c0012a4b891
+                    name: Aarav Sharma
+                    rollNumber: CS2024001
+                    email: aarav.sharma@university.edu
+                    course: B.Tech
+                    branch: Computer Science
+                    year: 2
+                    createdAt: '2026-11-26T07:35:10.123Z'
+                    updatedAt: '2026-11-26T07:35:10.123Z'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/students/{id}:
+    parameters:
+      - $ref: '#/components/parameters/StudentIdParam'
+
+    get:
+      tags:
+        - Students
+      summary: Retrieve a single student record by ID
+      description: Fetches detailed information for an individual student using their MongoDB ObjectId.
+      operationId: getStudentById
+      responses:
+        '200':
+          description: Student record retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SingleStudentResponse'
+        '400':
+          $ref: '#/components/responses/InvalidIdError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    put:
+      tags:
+        - Students
+      summary: Fully replace an existing student record
+      description: Replaces all fields of an existing student record. All 6 student fields are required. Prevents duplicate `rollNumber` and `email` conflicts with other students.
+      operationId: replaceStudent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentInput'
+            example:
+              name: Aarav Sharma
+              rollNumber: CS2024001
+              email: aarav.sharma.updated@university.edu
+              course: B.Tech
+              branch: Artificial Intelligence
+              year: 3
+      responses:
+        '200':
+          description: Student record replaced successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SingleStudentResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/DuplicateError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    patch:
+      tags:
+        - Students
+      summary: Partially update an existing student record
+      description: Updates one or more specified fields of an existing student record without modifying omitted fields. Prevents duplicate `rollNumber` and `email` conflicts with other students.
+      operationId: updateStudent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentPatchInput'
+            example:
+              branch: Data Science
+              year: 4
+      responses:
+        '200':
+          description: Student record updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SingleStudentResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/DuplicateError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    delete:
+      tags:
+        - Students
+      summary: Delete a student record by ID
+      description: Permanently removes a student record from MongoDB and returns the deleted record.
+      operationId: deleteStudent
+      responses:
+        '200':
+          description: Student record deleted successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SingleStudentResponse'
+              example:
+                success: true
+                message: Student record deleted successfully
+                data:
+                  _id: 67456b2e9a3d1c0012a4b891
+                  name: Aarav Sharma
+                  rollNumber: CS2024001
+                  email: aarav.sharma@university.edu
+                  course: B.Tech
+                  branch: Computer Science
+                  year: 2
+                  createdAt: '2026-11-26T07:35:10.123Z'
+                  updatedAt: '2026-11-26T07:35:10.123Z'
+        '400':
+          $ref: '#/components/responses/InvalidIdError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+components:
+  parameters:
+    StudentIdParam:
+      name: id
+      in: path
+      required: true
+      description: MongoDB 24-character hexadecimal ObjectId of the student.
+      schema:
+        type: string
+        pattern: '^[a-fA-F0-9]{24}$'
+      example: 67456b2e9a3d1c0012a4b891
+
+  schemas:
+    StudentInput:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - rollNumber
+        - email
+        - course
+        - branch
+        - year
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+          description: Full name of the student.
+          example: Aarav Sharma
+        rollNumber:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{3,30}$'
+          description: Unique student roll number (normalized to uppercase).
+          example: CS2024001
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          description: Unique student email address (normalized to lowercase).
+          example: aarav.sharma@university.edu
+        course:
+          type: string
+          minLength: 2
+          maxLength: 100
+          description: Degree or program name (e.g., B.Tech, M.Tech, BCA, MCA).
+          example: B.Tech
+        branch:
+          type: string
+          minLength: 2
+          maxLength: 100
+          description: Academic specialization or department.
+          example: Computer Science
+        year:
+          type: integer
+          minimum: 1
+          maximum: 6
+          description: Current academic year (integer from 1 to 6).
+          example: 2
+
+    StudentPatchInput:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+          example: Aarav Sharma
+        rollNumber:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{3,30}$'
+          example: CS2024001
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          example: aarav.sharma@university.edu
+        course:
+          type: string
+          minLength: 2
+          maxLength: 100
+          example: M.Tech
+        branch:
+          type: string
+          minLength: 2
+          maxLength: 100
+          example: Data Science
+        year:
+          type: integer
+          minimum: 1
+          maximum: 6
+          example: 3
+
+    Student:
+      allOf:
+        - type: object
+          properties:
+            _id:
+              type: string
+              description: Unique MongoDB ObjectId.
+              example: 67456b2e9a3d1c0012a4b891
+        - $ref: '#/components/schemas/StudentInput'
+        - type: object
+          properties:
+            createdAt:
+              type: string
+              format: date-time
+              example: '2026-11-26T07:35:10.123Z'
+            updatedAt:
+              type: string
+              format: date-time
+              example: '2026-11-26T07:35:10.123Z'
+
+    PaginationMeta:
+      type: object
+      properties:
+        total:
+          type: integer
+          example: 25
+        page:
+          type: integer
+          example: 1
+        limit:
+          type: integer
+          example: 20
+        totalPages:
+          type: integer
+          example: 2
+        hasNextPage:
+          type: boolean
+          example: true
+        hasPrevPage:
+          type: boolean
+          example: false
+
+    SingleStudentResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Student record retrieved successfully
+        data:
+          $ref: '#/components/schemas/Student'
+
+    StudentListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Students retrieved successfully
+        count:
+          type: integer
+          example: 2
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+        filters:
+          type: object
+          additionalProperties: true
+          example:
+            course: B.Tech
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Student'
+
+    HealthResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: APIForge Student Records API is healthy
+        data:
+          type: object
+          properties:
+            status:
+              type: string
+              example: ok
+            database:
+              type: string
+              example: connected
+            uptimeSeconds:
+              type: number
+              example: 120.45
+            timestamp:
+              type: string
+              format: date-time
+
+    ErrorDetail:
+      type: object
+      properties:
+        field:
+          type: string
+          example: email
+        message:
+          type: string
+          example: Please provide a valid email address
+        value:
+          nullable: true
+
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              example: VALIDATION_ERROR
+            message:
+              type: string
+              example: Request validation failed
+            details:
+              type: array
+              items:
+                $ref: '#/components/schemas/ErrorDetail'
+        timestamp:
+          type: string
+          format: date-time
+          example: '2026-11-26T07:35:00.000Z'
+        path:
+          type: string
+          example: /api/v1/students
+
+  responses:
+    ValidationError:
+      description: Request payload or query parameters failed validation
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: VALIDATION_ERROR
+              message: Request validation failed
+              details:
+                - field: email
+                  message: Please provide a valid email address
+                  value: invalid-email
+                - field: year
+                  message: Year must be an integer between 1 and 6
+                  value: 9
+            timestamp: '2026-11-26T07:35:00.000Z'
+            path: /api/v1/students
+
+    InvalidIdError:
+      description: Provided student ID is not a valid MongoDB ObjectId
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: VALIDATION_ERROR
+              message: Request validation failed
+              details:
+                - field: id
+                  message: Invalid student ID format. Must be a valid 24-character MongoDB ObjectId
+                  value: not-a-valid-id
+            timestamp: '2026-11-26T07:35:00.000Z'
+            path: /api/v1/students/not-a-valid-id
+
+    NotFoundError:
+      description: Student record with the given ID was not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: STUDENT_NOT_FOUND
+              message: Student with ID '67456b2e9a3d1c0012a4b999' not found
+            timestamp: '2026-11-26T07:35:00.000Z'
+            path: /api/v1/students/67456b2e9a3d1c0012a4b999
+
+    DuplicateError:
+      description: Duplicate roll number or email address conflict
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: DUPLICATE_RECORD
+              message: A student with this rollNumber already exists
+              details:
+                - field: rollNumber
+                  value: CS2024001
+                  message: rollNumber 'CS2024001' is already registered
+            timestamp: '2026-11-26T07:35:00.000Z'
+            path: /api/v1/students
+
+    InternalServerError:
+      description: Unexpected server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: INTERNAL_SERVER_ERROR
+              message: An unexpected internal server error occurred
+            timestamp: '2026-11-26T07:35:00.000Z'
+            path: /api/v1/students
