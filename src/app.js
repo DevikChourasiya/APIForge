@@ -50,7 +50,7 @@ app.get('/', (_req, res) => {
     },
   });
 });
-
+app.use('/public', express.static(require('path').join(__dirname, 'public')));
 // Swagger / OpenAPI Documentation
 app.get('/api-docs.json', (_req, res) => {
   res.status(200).json(openApiSpec);

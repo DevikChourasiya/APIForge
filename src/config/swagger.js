@@ -43,17 +43,7 @@ const swaggerUiOptions = {
       pointer-events: none;
     }
   `,
-  customJs: [
-    'data:text/javascript;charset=utf-8,' +
-    encodeURIComponent(
-      "document.addEventListener('DOMContentLoaded', function () {" +
-      "const watermark = document.createElement('div');" +
-      "watermark.className = 'devik-watermark';" +
-      "watermark.textContent = '© Devik Chourasiya';" +
-      "document.body.appendChild(watermark);" +
-      '});'
-    )
-  ],
+  customJs: '/public/watermark.js',
 };
 
 module.exports = {
