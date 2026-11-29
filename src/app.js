@@ -1,3 +1,4 @@
+
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -16,9 +17,10 @@ const openApiSpec = loadOpenApiSpec();
 // Security & CORS middleware
 app.use(
   helmet({
-    contentSecurityPolicy: false, // Allow Swagger UI inline scripts/styles
+    contentSecurityPolicy: false,
   })
 );
+
 app.use(
   cors({
     origin: env.corsOrigin === '*' ? true : env.corsOrigin.split(','),
@@ -53,6 +55,7 @@ app.get('/', (_req, res) => {
 app.get('/api-docs.json', (_req, res) => {
   res.status(200).json(openApiSpec);
 });
+
 app.use(
   '/api-docs',
   swaggerUi.serve,
